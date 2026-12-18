@@ -16,11 +16,25 @@ const CHARACTER_TYPE_MAP = {
 let currentDialog;
 
 Hooks.on("getActorSheetHeaderButtons", getActorSheetHeaderButtons);
+Hooks.on("getHeaderControlsCPRCharacterActorSheet", getActorSheetHeaderControls);
+Hooks.on("getHeaderControlsCPRMookActorSheet", getActorSheetHeaderControls);
 
 /* -------------------------------------------- */
 /*  Header Button                               */
 
 /* -------------------------------------------- */
+
+function getActorSheetHeaderControls(sheet, controls) {
+    if (game.system.id !== "cyberpunk-red-core" || !game.user.can("FILES_UPLOAD")) return;
+    if (controls.some(control => control.action === "aolkin-cyberpunkred-importer")) return;
+
+    controls.unshift({
+        action: "aolkin-cyberpunkred-importer",
+        label: "CPRImporter.Dialog.ImportButton",
+        icon: "fa-solid fa-cloud-arrow-down",
+        onClick: () => startImport(sheet)
+    });
+}
 
 /**
  * @param {ActorSheet} sheet
@@ -78,7 +92,14 @@ function isUsingMookSheet(actor) {
 function startImport(sheet) {
     currentDialog?.close();
 
-    const dialog = new Dialog({
+    class ImportDialog extends Dialog {
+        activateListeners(html) {
+            super.activateListeners(html);
+            setupImportDialog(this, sheet, html);
+        }
+    }
+
+    const dialog = new ImportDialog({
         title: game.i18n.localize(
             "CPRImporter.Dialog.Title"
         ),
@@ -98,135 +119,150 @@ function startImport(sheet) {
                     <div class="character-import-name"></div>
                     <div class="character-import-message"></div>
                 </div>
+                <button type="button" class="character-import-submit" disabled>
+                    <i class="fa-solid fa-cloud-arrow-down"></i>
+                    ${game.i18n.localize("CPRImporter.Dialog.ImportButton")}
+                </button>
             </div>`,
 
-        buttons: {
-            import: {
-                icon: '<i class="fa-solid fa-cloud-arrow-down"></i>',
-                label: game.i18n.localize("CPRImporter.Dialog.ImportButton"),
-
-                callback: async () => {
-                    if (!dialog.characterData) return;
-
-                    await importCharacter(
-                        dialog.characterData,
-                        sheet.actor
-                    );
-                }
-            }
-        },
-
-        default: "import",
+        buttons: {},
 
         close: () => {
             if (currentDialog === dialog) {
                 currentDialog = undefined;
             }
         }
+    }, {
+        classes: ["dialog", "cyberpunkred-importer-dialog"]
     });
 
     currentDialog = dialog;
     dialog.render(true);
+}
 
-    Hooks.once("renderDialog", (_dialog, html) => {
-        if (_dialog !== dialog) return;
-        const root = html[0];
+function setupImportDialog(dialog, sheet, html) {
+    // Foundry may pass multiple top-level elements (content and buttons).
+    const roots = html instanceof Element ? [html] : Array.from(html);
+    const findElement = selector => {
+        for (const root of roots) {
+            if (root.matches?.(selector)) return root;
+            const element = root.querySelector?.(selector);
+            if (element) return element;
+        }
+        return null;
+    };
 
-        const input = root.querySelector(
-            ".character-import-code"
-        );
+    const input = findElement(
+        ".character-import-code"
+    );
 
-        const nameDisplay = root.querySelector(
-            ".character-import-name"
-        );
+    const nameDisplay = findElement(
+        ".character-import-name"
+    );
 
-        const messageDisplay = root.querySelector(
-            ".character-import-message"
-        );
+    const messageDisplay = findElement(
+        ".character-import-message"
+    );
 
-        const importButton = root.querySelector(
-            "[data-button='import']"
-        );
+    const importButton = findElement(
+        ".character-import-submit"
+    );
 
+    if (!input || !nameDisplay || !messageDisplay || !importButton) {
+        console.error("Cyberpunk RED Importer: dialog elements not found", {html});
+        return;
+    }
+
+    importButton.disabled = true;
+    importButton.addEventListener("click", async () => {
+        if (!dialog.characterData) return;
+        const characterData = dialog.characterData;
+        await dialog.close();
+        await importCharacter(characterData, sheet.actor);
+    });
+    let lastCode = "";
+    let requestId = 0;
+
+    input.addEventListener("input", async (event) => {
+        const code = event.target.value
+            .toUpperCase()
+            .trim();
+
+        event.target.value = code;
+
+        if (code === lastCode) return;
+        lastCode = code;
+        const currentRequest = ++requestId;
+        dialog.characterData = undefined;
         importButton.disabled = true;
-        let lastCode = "";
 
-        input.addEventListener("input", async (event) => {
-            const code = event.target.value
-                .toUpperCase()
-                .trim();
+        if (!/^[A-Z0-9]{6}$/.test(code)) {
+            importButton.disabled = true;
 
-            event.target.value = code;
-
-            if (code === lastCode) return;
-            lastCode = code;
-
-            if (!/^[A-Z0-9]{6}$/.test(code)) {
-                importButton.disabled = true;
-
-                if (code.length > 0) {
-                    nameDisplay.textContent = game.i18n.localize("CPRImporter.Status.InvalidCode");
-                    nameDisplay.classList.add("invalid-code");
-                } else {
-                    nameDisplay.textContent = "";
-                }
-
-                messageDisplay.innerHTML = "";
-                return;
+            if (code.length > 0) {
+                nameDisplay.textContent = game.i18n.localize("CPRImporter.Status.InvalidCode");
+                nameDisplay.classList.add("invalid-code");
+            } else {
+                nameDisplay.textContent = "";
             }
 
-            try {
-                nameDisplay.textContent = game.i18n.localize("CPRImporter.Status.Loading");
+            messageDisplay.innerHTML = "";
+            return;
+        }
 
-                nameDisplay.classList.remove(
-                    "invalid-code"
+        try {
+            nameDisplay.textContent = game.i18n.localize("CPRImporter.Status.Loading");
+
+            nameDisplay.classList.remove(
+                "invalid-code"
+            );
+
+            const characterData = await loadCharacter(code);
+            if (currentRequest !== requestId) return;
+            dialog.characterData = characterData;
+            importButton.disabled = false;
+            const characterType = getCharacterType(characterData);
+            nameDisplay.textContent =
+                game.i18n.format(
+                    "CPRImporter.Import.CharacterToImport",
+                    {
+                        type: characterType,
+                        name: characterData.name
+                    }
                 );
 
-                const characterData = await loadCharacter(code);
-                dialog.characterData = characterData;
-                importButton.disabled = false;
-                const characterType = getCharacterType(characterData);
-                nameDisplay.textContent =
-                    game.i18n.format(
-                        "CPRImporter.Import.CharacterToImport",
-                        {
-                            type: characterType,
-                            name: characterData.name
-                        }
-                    );
+            const importMessages = [];
 
-                const importMessages = [];
-
-                if (!isQuickInsertAvailable()) {
-                    importMessages.push(
-                        game.i18n.localize("CPRImporter.Messages.QuickInsertRequired")
-                    );
-                }
-
-                if (isUsingMookSheet(sheet.actor)) {
-                    importMessages.push(
-                        game.i18n.localize("CPRImporter.Messages.MookSheetWarning")
-                    );
-                }
-
-                messageDisplay.innerHTML =
-                    importMessages.length > 0
-                        ? importMessages.join("<br>")
-                        : "";
-
-            } catch (error) {
-                console.error(error);
-
-                importButton.disabled = true;
-
-                nameDisplay.textContent =
-                    error.message ?? String(error);
-
-                nameDisplay.classList.add(
-                    "invalid-code"
+            if (!isQuickInsertAvailable()) {
+                importMessages.push(
+                    game.i18n.localize("CPRImporter.Messages.QuickInsertRequired")
                 );
             }
-        });
+
+            if (isUsingMookSheet(sheet.actor)) {
+                importMessages.push(
+                    game.i18n.localize("CPRImporter.Messages.MookSheetWarning")
+                );
+            }
+
+            messageDisplay.innerHTML =
+                importMessages.length > 0
+                    ? importMessages.join("<br>")
+                    : "";
+
+        } catch (error) {
+            if (currentRequest !== requestId) return;
+            console.error(error);
+
+            importButton.disabled = true;
+
+            nameDisplay.textContent =
+                error.message ?? String(error);
+
+            nameDisplay.classList.add(
+                "invalid-code"
+            );
+        }
     });
 }
 

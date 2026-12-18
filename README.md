@@ -1,8 +1,8 @@
-![](https://img.shields.io/badge/Foundry-v11-informational) ![](https://img.shields.io/badge/Foundry-v12-informational)
-<!--- Downloads @ Latest Badge -->
-![Latest Release Download Count](https://img.shields.io/github/downloads/aolkin/cyberpunkred-importer/latest/module.zip)
-
 # Cyberpunk RED Importer
+
+[![Foundry-12]][Foundry URL] [![Foundry-13]][Foundry URL]
+<!--- Downloads @ Latest Badge -->
+![Latest Release Download Count](https://img.shields.io/github/downloads/spechurkin/cyberpunkred-importer/latest/cyberpunkred-importer.zip)
 
 This module is designed to import character data from cyberpunkred.com (and the
 associated mobile apps). It is most useful if you want to let your players
@@ -25,10 +25,9 @@ Capabilities:
   Character sheet class during the import, then restore it afterwards, to
   workaround a limitation in the CPR system implementation.
 
-In order to find items to import from the compendiums, this module now has a recommended
+In order to find items to import from the compendiums, this module now has a required
 dependency on the [Quick Insert module](https://foundryvtt.com/packages/quick-insert).
-The importer will still function without this dependency, but it will not attempt to
-import any items.
+Without it, the importer will not attempt to import any items.
 
 With the Quick Insert module enabled, the importer will attempt to find items silently,
 and will pop up the Quick Insert menu if a precise match cannot be found, allowing you
@@ -48,9 +47,18 @@ issue against this project.
 ## Install
 
 Find this in the Foundry module browser or paste
-https://github.com/aolkin/cyberpunkred-importer/releases/latest/download/module.json
+
+```text
+https://github.com/spechurkin/cyberpunkred-importer/releases/latest/download/module.json
+```
+
 into the "Install Module" dialog to get started.
 
 ## Changelog
 
-See CHANGELOG.MD
+See [CHANGELOG.md](CHANGELOG.md)
+
+[Foundry-12]: https://img.shields.io/badge/Foundry-12.343-orange?logo=foundryvirtualtabletop&logosize=auto
+[Foundry-13]: https://img.shields.io/badge/Foundry-13.351-orange?logo=foundryvirtualtabletop&logosize=auto
+
+[Foundry URL]: https://foundryvtt.com

@@ -1,3 +1,19 @@
+.cyberpunkred-importer-dialog .window-content {
+    background: #202729;
+    color: #e6e6e6;
+}
+
+.cyberpunkred-importer-dialog .character-import-submit {
+    background: #424a4d;
+    border: 1px solid #7d8588;
+    border-radius: 4px;
+    color: #f0f0f0;
+}
+
+.cyberpunkred-importer-dialog .character-import-submit:disabled {
+    opacity: 0.6;
+}
+
 .character-import {
     width: 100%;
     max-width: 520px;
@@ -16,7 +32,7 @@
 }
 
 /* Input */
-.character-import-code {
+.cyberpunkred-importer-dialog input.character-import-code {
     width: 100%;
     padding: 0.65em 0.75em;
 
@@ -33,7 +49,12 @@
     text-transform: uppercase;
 }
 
-.character-import-code:focus {
+.cyberpunkred-importer-dialog input.character-import-code::placeholder {
+    color: #aaa;
+    opacity: 1;
+}
+
+.cyberpunkred-importer-dialog input.character-import-code:focus {
     border-color: #5a7cff;
     box-shadow: 0 0 0 2px rgba(90, 124, 255, 0.2);
 }

@@ -59,8 +59,8 @@ async function _loadCharacter(code) {
     const dataUrl = DATA_BASEURL + characterId;
     const character_response = await fetch(dataUrl);
     const character_data = await character_response.json();
-    if (lookup_data.error) {
-        throw new Error(lookup_data.error.message);
+    if (character_data.error) {
+        throw new Error(character_data.error.message);
     }
     return parseFirebase(character_data.fields);
 }
